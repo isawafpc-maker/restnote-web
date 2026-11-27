@@ -17,6 +17,11 @@ const dictionaries = {
     alertUnavailable: "التنبيهات غير متاحة حاليًا. تأكد إن رمز الربط متصل وإن جهازك يدعم إشعارات تطبيقات الويب.",
     alertDenied: "إذن الإشعارات مرفوض. افتح إعدادات الآيفون ← الإشعارات ← RestNote وفعّل السماح.",
     alertEnabled: "التنبيهات مفعّلة. ابعت تنبيه تجريبي جديد من ويندوز وشاشة الآيفون مقفولة.",
+    testNotification: "اختبر إشعار الآيفون",
+    testAccepted: "Apple قبلت الإرسال. راجع شاشة القفل أو مركز الإشعارات.",
+    testRejected: "خدمة الإشعارات رفضت الإرسال.",
+    testUnavailable: "اختبار الإرسال غير متاح على الخادم الحالي.",
+    testLocal: "طلبنا إظهار إشعار تجريبي من الآيفون. الاختبار ده بيتحقق من عرض الإشعار على الجهاز فقط.",
     invalid: "الصق رمز ربط الإنترنت من ويندوز. رمز الشبكة المحلية غير مدعوم هنا.",
     duplicate: "الكمبيوتر ده مربوط بالفعل.", connecting: "جاري الاتصال…", online: "متصل", denied: "رمز الربط مرفوض",
     unavailable: "تعذّر الاتصال. راجع الإنترنت وإعداد خادم RestNote.", noEvents: "مفيش نشاط لسه.",
@@ -41,6 +46,11 @@ const dictionaries = {
     alertUnavailable: "Alerts are currently unavailable. Check your pairing connection and your device's web push support.",
     alertDenied: "Notifications are blocked. Open iPhone Settings → Notifications → RestNote to allow them.",
     alertEnabled: "Alerts are enabled. Lock your iPhone and send a new test alert from Windows.",
+    testNotification: "Test iPhone notification",
+    testAccepted: "Apple accepted the delivery request. Check the Lock Screen or Notification Center.",
+    testRejected: "The push service rejected the delivery request.",
+    testUnavailable: "The current server does not support this delivery test.",
+    testLocal: "A local test notification was requested. This only checks how the iPhone displays notifications.",
     invalid: "Paste the internet pairing code from Windows. Local network pairing is unavailable here.",
     duplicate: "This computer is already paired.", connecting: "Connecting…", online: "Connected", denied: "Pairing code rejected",
     unavailable: "Couldn’t connect. Check your internet connection and RestNote server settings.", noEvents: "No activity yet.",
@@ -60,6 +70,7 @@ const statuses = new Map();
 const pushKeys = new Map();
 const nextKeyCheck = new Map();
 const pending = new Set();
+const testResults = new Map();
 let registration;
 let message = "";
 let serviceWorkerFailed = !("serviceWorker" in navigator);
@@ -107,11 +118,23 @@ function card(computer) {
     const button = action(computer.endpoint ? "disable" : "enable", () => togglePush(computer));
     button.disabled = pending.has(computer.id);
     controls.append(button);
+    if (computer.endpoint) {
+      const test = action("testNotification", () => testNotification(computer));
+      test.disabled = pending.has(computer.id);
+      controls.append(test);
+    }
   }
   const remove = action("remove", () => removeComputer(computer));
   remove.disabled = pending.has(computer.id);
   controls.append(remove);
   article.append(heading, controls);
+  const result = testResults.get(computer.id);
+  if (result) {
+    const text = t(result.message) + (result.detail ? " (" + result.detail + ")" : "");
+    const notice = make("p", text);
+    notice.setAttribute("role", "status");
+    article.append(notice);
+  }
   if (!computer.events.length) article.append(make("p", t("noEvents")));
   else {
     const list = make("ul", "", "events");
@@ -146,6 +169,7 @@ function renderSetup() {
   const ready = computers.some(computer => !computer.endpoint && pushKeys.has(computer.id));
   const alreadyEnabled = computers.length > 0 && computers.every(computer => computer.endpoint);
   const denied = window.Notification?.permission === "denied";
+  byId("setup").hidden = Boolean(standalone && alreadyEnabled && !denied);
   let state = "alertWaiting";
   if (!standalone) state = "openIcon";
   else if (denied) state = "alertDenied";
@@ -252,11 +276,35 @@ async function togglePush(computer) {
     await changeSubscription(computer, computer.endpoint, "DELETE");
     delete computer.endpoint;
     delete computer.pushUpdated;
+    testResults.delete(computer.id);
     message = "disabled";
     setupFeedback = "";
     save();
   } catch { message = "pushError"; }
   finally { pending.delete(computer.id); render(); }
+}
+
+async function testNotification(computer) {
+  if (pending.has(computer.id)) return;
+  pending.add(computer.id);
+  testResults.delete(computer.id);
+  render();
+  try {
+    const result = await request(computer, "/web-push/test", {
+      method: "POST", body: JSON.stringify({ endpoint: computer.endpoint })
+    });
+    testResults.set(computer.id, result.accepted
+      ? { message: "testAccepted" }
+      : { message: "testRejected", detail: result.reason || String(result.status) });
+  } catch {
+    try {
+      await registration.showNotification("RestNote", { body: t("testLocal"), icon: "./icon.png" });
+      testResults.set(computer.id, { message: "testLocal" });
+    } catch { testResults.set(computer.id, { message: "testUnavailable" }); }
+  } finally {
+    pending.delete(computer.id);
+    render();
+  }
 }
 
 async function enableAlerts(candidates = settings.computers) {
@@ -304,6 +352,7 @@ async function removeComputer(computer) {
     statuses.delete(computer.id);
     pushKeys.delete(computer.id);
     nextKeyCheck.delete(computer.id);
+    testResults.delete(computer.id);
     message = "";
     save();
   } catch { message = "pushError"; }
