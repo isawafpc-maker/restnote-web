@@ -1,5 +1,8 @@
-const shell = "restnote-shell-v4";
-const files = ["./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest", "./icon.png"];
+const shell = "restnote-shell-v5";
+const files = [
+  "./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest", "./icon.png",
+  "./restnote-touch-180.png", "./restnote-app-192.png", "./restnote-app-512.png"
+];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(shell).then(cache => cache.addAll(files)).then(() => self.skipWaiting()));
 });

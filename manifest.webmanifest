@@ -8,6 +8,7 @@
   "background_color": "#101b18",
   "theme_color": "#101b18",
   "icons": [
-    {"src":"./icon.png","sizes":"1024x1024","type":"image/png"}
+    {"src":"./restnote-app-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./restnote-app-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
   ]
 }
