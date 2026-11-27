@@ -34,6 +34,7 @@ try {
 } catch {}
 const statuses = new Map();
 const pushKeys = new Map();
+const nextKeyCheck = new Map();
 const pending = new Set();
 let registration;
 let message = "";
@@ -137,7 +138,9 @@ async function poll(computer) {
       computer.events = [...feed.events.reverse(), ...computer.events].slice(0, 50);
       save();
     }
-    if (standalone && registration && !pushKeys.has(computer.id)) {
+    if (standalone && registration && !pushKeys.has(computer.id) &&
+        (nextKeyCheck.get(computer.id) ?? 0) <= Date.now()) {
+      nextKeyCheck.set(computer.id, Date.now() + 5 * 60 * 1000);
       const config = await request(computer, "/web-push").catch(() => null);
       if (typeof config?.publicKey === "string") pushKeys.set(computer.id, config.publicKey);
     }
@@ -209,6 +212,7 @@ async function removeComputer(computer) {
     settings.computers = settings.computers.filter(item => item !== computer);
     statuses.delete(computer.id);
     pushKeys.delete(computer.id);
+    nextKeyCheck.delete(computer.id);
     message = "";
     save();
   } catch { message = "pushError"; }
@@ -243,6 +247,6 @@ if ("serviceWorker" in navigator) {
   }).catch(() => {});
 }
 document.addEventListener("visibilitychange", sync);
-setInterval(sync, 5000);
+setInterval(sync, 30000);
 render();
 void sync();
