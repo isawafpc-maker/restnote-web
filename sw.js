@@ -1,6 +1,6 @@
-const shell = "restnote-shell-v7";
+const shell = "restnote-shell-v8";
 const files = [
-  "./", "./index.html", "./style.css?v=7", "./app.js?v=6", "./manifest.webmanifest", "./icon.png",
+  "./", "./index.html", "./style.css?v=8", "./app.js?v=8", "./manifest.webmanifest", "./icon.png",
   "./restnote-touch-180.png", "./restnote-app-192.png", "./restnote-app-512.png"
 ];
 self.addEventListener("install", event => {

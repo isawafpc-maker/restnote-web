@@ -2,6 +2,7 @@ const byId = id => document.getElementById(id);
 const form = byId("pair");
 const dictionaries = {
   ar: {
+    activeTasks: "مهام شغّالة", runningTask: "شغّالة", job: "مهمة",
     "about-button": "عن التطبيق", "about-title": "عن ريست نوت",
     "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
     "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز ربط الإنترنت", save: "ربط الكمبيوتر",
@@ -33,6 +34,7 @@ const dictionaries = {
     copy: "نسخ", move: "نقل", installer: "تثبيت", connection: "اتصال", done: "اكتمل", action: "محتاج تدخل", error: "خطأ"
   },
   en: {
+    activeTasks: "Running tasks", runningTask: "Running", job: "Task",
     "about-button": "About", "about-title": "About RestNote",
     "about-credit": "Developed by Ibrahem Khaled El Sawaf", "about-close": "Close",
     "add-title": "Add computer", "name-label": "Computer name", "code-label": "Internet pairing code", save: "Pair computer",
@@ -71,6 +73,7 @@ try {
   if (Array.isArray(saved?.computers) && dictionaries[saved.language]) settings = saved;
 } catch {}
 const statuses = new Map();
+const activeJobs = new Map();
 const pushKeys = new Map();
 const nextKeyCheck = new Map();
 const pending = new Set();
@@ -132,6 +135,24 @@ function card(computer) {
   remove.disabled = pending.has(computer.id);
   controls.append(remove);
   article.append(heading, controls);
+  const jobs = activeJobs.get(computer.id) ?? [];
+  if (jobs.length) {
+    article.append(make("h3", t("activeTasks")));
+    const list = make("ul", "", "events");
+    for (const job of jobs) {
+      const row = make("li");
+      row.append(make("span", job.name + " · " + (job.percent < 0 ? t("runningTask") : job.percent + "%")));
+      if (job.percent >= 0) {
+        const bar = make("progress");
+        bar.max = 100;
+        bar.value = job.percent;
+        bar.setAttribute("aria-label", job.name);
+        row.append(bar);
+      }
+      list.append(row);
+    }
+    article.append(list);
+  }
   const result = testResults.get(computer.id);
   if (result) {
     const text = t(result.message) + (result.detail ? " (" + result.detail + ")" : "");
@@ -143,7 +164,10 @@ function card(computer) {
   else {
     const list = make("ul", "", "events");
     for (const event of computer.events) {
-      const row = make("li", [t(event.kind), t(event.state), event.item].filter(Boolean).join(" · "));
+      const marker = "[RestNote job] ";
+      const isJob = event.kind === "connection" && typeof event.item === "string" && event.item.startsWith(marker);
+      const row = make("li", [t(isJob ? "job" : event.kind), t(event.state),
+        isJob ? event.item.slice(marker.length) : event.item].filter(Boolean).join(" · "));
       row.dir = "auto";
       list.append(row);
     }
@@ -220,6 +244,8 @@ async function poll(computer) {
     if (!settings.computers.includes(computer)) return;
     if (!Array.isArray(feed.events) || !Number.isSafeInteger(feed.latest) || typeof feed.session !== "string") throw new Error("unavailable");
     statuses.set(computer.id, "online");
+    activeJobs.set(computer.id, Array.isArray(feed.jobs) ? feed.jobs.filter(job =>
+      typeof job?.name === "string" && Number.isInteger(job.percent) && job.percent >= -1 && job.percent < 100) : []);
     if (feed.session !== computer.session || feed.latest !== computer.cursor) {
       computer.session = feed.session;
       computer.cursor = feed.latest;
@@ -250,6 +276,7 @@ async function poll(computer) {
       finally { pending.delete(computer.id); }
     }
   } catch (error) {
+    activeJobs.delete(computer.id);
     statuses.set(computer.id, error.message === "denied" ? "denied" : "unavailable");
   }
 }
@@ -355,6 +382,7 @@ async function removeComputer(computer) {
     if (computer.endpoint) await changeSubscription(computer, computer.endpoint, "DELETE");
     settings.computers = settings.computers.filter(item => item !== computer);
     statuses.delete(computer.id);
+    activeJobs.delete(computer.id);
     pushKeys.delete(computer.id);
     nextKeyCheck.delete(computer.id);
     testResults.delete(computer.id);
