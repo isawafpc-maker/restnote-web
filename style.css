@@ -16,3 +16,15 @@ article{padding-block:11px;border-top:1px solid var(--border);overflow-wrap:anyw
 .events{padding-inline-start:22px;margin-block:5px}
 .events li{padding-block:5px}
 :focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.setup-step + .setup-step {
+  border-top: 1px solid var(--border);
+  margin-block-start: 16px;
+  padding-block-start: 16px;
+}
+.setup-step button { margin-block-start: 10px; }
+.setup-step ol {
+  color: var(--muted);
+  margin-block: 10px 0;
+  padding-inline-start: 24px;
+}
+.setup-step li + li { margin-block-start: 6px; }

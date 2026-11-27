@@ -20,7 +20,25 @@
       <h1>RestNote</h1>
       <button id="language" type="button" class="quiet">English</button>
     </header>
-    <aside id="install" hidden></aside>
+    <section id="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">إعداد RestNote على الآيفون</h2>
+      <div class="setup-step">
+        <strong id="install-title">ثبّت RestNote على الشاشة الرئيسية</strong>
+        <p id="install-status"></p>
+        <button id="install-toggle" type="button" class="quiet" aria-expanded="false" aria-controls="install-guide">طريقة التثبيت</button>
+        <ol id="install-guide" hidden>
+          <li id="install-share"></li>
+          <li id="install-add"></li>
+          <li id="install-open"></li>
+        </ol>
+      </div>
+      <div class="setup-step">
+        <strong id="alerts-title">تنبيهات شاشة القفل</strong>
+        <p id="alerts-status" aria-live="polite"></p>
+        <button id="enable-alerts" type="button">فعّل التنبيهات</button>
+        <p id="setup-feedback" role="status"></p>
+      </div>
+    </section>
     <section>
       <h2 id="add-title">أضف كمبيوتر</h2>
       <form id="pair">

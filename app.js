@@ -4,7 +4,19 @@ const dictionaries = {
   ar: {
     "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز ربط الإنترنت", save: "ربط الكمبيوتر",
     "activity-title": "أجهزة الكمبيوتر", empty: "انسخ رمز ربط الإنترنت من RestNote على ويندوز.",
-    install: "في Safari افتح «مشاركة» ثم «إضافة إلى الشاشة الرئيسية». افتح RestNote من الأيقونة لتفعيل تنبيهات شاشة القفل.",
+    "setup-title": "إعداد RestNote على الآيفون", "install-title": "ثبّت RestNote على الشاشة الرئيسية",
+    "install-toggle": "طريقة التثبيت", "install-share": "في Safari اضغط «مشاركة».",
+    "install-add": "اختار «إضافة إلى الشاشة الرئيسية». لو ظهر «فتح كتطبيق ويب»، فعّله واضغط «إضافة».",
+    "install-open": "افتح RestNote من الأيقونة الجديدة وكمّل الإعداد.",
+    installNeeded: "أضف الأيقونة مرة واحدة عشان تفتح التطبيق وتستقبل التنبيهات.",
+    installed: "RestNote مفتوح من أيقونة الشاشة الرئيسية.",
+    "alerts-title": "تنبيهات شاشة القفل", alertAction: "فعّل التنبيهات", pairFirst: "اربط الكمبيوتر عشان تفعّل التنبيهات.",
+    openIcon: "افتح التطبيق من أيقونة الشاشة الرئيسية عشان تطلب إذن الإشعارات.",
+    alertReady: "اضغط الزر واختار «سماح» لما الآيفون يطلب إذن الإشعارات.",
+    alertWaiting: "جاري التحقق من الاتصال وخدمة التنبيهات…",
+    alertUnavailable: "التنبيهات غير متاحة حاليًا. تأكد إن رمز الربط متصل وإن جهازك يدعم إشعارات تطبيقات الويب.",
+    alertDenied: "إذن الإشعارات مرفوض. افتح إعدادات الآيفون ← الإشعارات ← RestNote وفعّل السماح.",
+    alertEnabled: "التنبيهات مفعّلة. ابعت تنبيه تجريبي جديد من ويندوز وشاشة الآيفون مقفولة.",
     invalid: "الصق رمز ربط الإنترنت من ويندوز. رمز الشبكة المحلية غير مدعوم هنا.",
     duplicate: "الكمبيوتر ده مربوط بالفعل.", connecting: "جاري الاتصال…", online: "متصل", denied: "رمز الربط مرفوض",
     unavailable: "تعذّر الاتصال. راجع الإنترنت وإعداد خادم RestNote.", noEvents: "مفيش نشاط لسه.",
@@ -16,7 +28,19 @@ const dictionaries = {
   en: {
     "add-title": "Add computer", "name-label": "Computer name", "code-label": "Internet pairing code", save: "Pair computer",
     "activity-title": "Computers", empty: "Copy the internet pairing code from RestNote on Windows.",
-    install: "In Safari, tap Share, then Add to Home Screen. Open RestNote from its icon to enable lock screen alerts.",
+    "setup-title": "Set up RestNote on iPhone", "install-title": "Add RestNote to your Home Screen",
+    "install-toggle": "Show installation steps", "install-share": "Tap Share in Safari.",
+    "install-add": "Choose Add to Home Screen. Turn on Open as Web App if available, then tap Add.",
+    "install-open": "Open RestNote from the new icon to finish setup.",
+    installNeeded: "Add the icon once to launch the app and receive alerts.",
+    installed: "RestNote is open from your Home Screen.",
+    "alerts-title": "Lock screen alerts", alertAction: "Enable alerts", pairFirst: "Pair your computer to enable alerts.",
+    openIcon: "Open RestNote from its Home Screen icon to request notification permission.",
+    alertReady: "Tap the button and choose Allow when iPhone asks for notification permission.",
+    alertWaiting: "Checking the connection and notification service…",
+    alertUnavailable: "Alerts are currently unavailable. Check your pairing connection and your device's web push support.",
+    alertDenied: "Notifications are blocked. Open iPhone Settings → Notifications → RestNote to allow them.",
+    alertEnabled: "Alerts are enabled. Lock your iPhone and send a new test alert from Windows.",
     invalid: "Paste the internet pairing code from Windows. Local network pairing is unavailable here.",
     duplicate: "This computer is already paired.", connecting: "Connecting…", online: "Connected", denied: "Pairing code rejected",
     unavailable: "Couldn’t connect. Check your internet connection and RestNote server settings.", noEvents: "No activity yet.",
@@ -38,6 +62,9 @@ const nextKeyCheck = new Map();
 const pending = new Set();
 let registration;
 let message = "";
+let serviceWorkerFailed = !("serviceWorker" in navigator);
+let setupFeedback = "";
+let enabling = false;
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const t = key => dictionaries[settings.language][key] ?? key;
 
@@ -101,12 +128,44 @@ function card(computer) {
 function render() {
   document.documentElement.lang = settings.language;
   document.documentElement.dir = settings.language === "ar" ? "rtl" : "ltr";
-  for (const id of ["add-title", "name-label", "code-label", "save", "activity-title", "install"]) byId(id).textContent = t(id);
+  for (const id of ["add-title", "name-label", "code-label", "save", "activity-title",
+    "setup-title", "install-title", "install-toggle", "install-share", "install-add", "install-open", "alerts-title"]) {
+    byId(id).textContent = t(id);
+  }
   byId("language").textContent = settings.language === "ar" ? "English" : "العربية";
-  byId("install").hidden = Boolean(standalone);
+  renderSetup();
   byId("empty").textContent = settings.computers.length ? "" : t("empty");
   byId("feedback").textContent = message ? t(message) : "";
   byId("computers").replaceChildren(...settings.computers.map(card));
+}
+
+function renderSetup() {
+  byId("install-status").textContent = t(standalone ? "installed" : "installNeeded");
+  byId("install-toggle").hidden = Boolean(standalone);
+  const computers = settings.computers;
+  const ready = computers.some(computer => !computer.endpoint && pushKeys.has(computer.id));
+  const alreadyEnabled = computers.length > 0 && computers.every(computer => computer.endpoint);
+  const denied = window.Notification?.permission === "denied";
+  let state = "alertWaiting";
+  if (!standalone) state = "openIcon";
+  else if (denied) state = "alertDenied";
+  else if (alreadyEnabled) state = "alertEnabled";
+  else if (!computers.length) state = "pairFirst";
+  else if (ready) state = "alertReady";
+  else if (serviceWorkerFailed || computers.every(computer => nextKeyCheck.has(computer.id) ||
+    ["denied", "unavailable"].includes(statuses.get(computer.id)))) state = "alertUnavailable";
+  byId("alerts-status").textContent = t(state);
+  const button = byId("enable-alerts");
+  button.textContent = t(state === "pairFirst" ? "add-title" : "alertAction");
+  button.hidden = state === "alertEnabled";
+  button.disabled = enabling || !["openIcon", "pairFirst", "alertReady"].includes(state);
+  byId("setup-feedback").textContent = setupFeedback ? t(setupFeedback) : "";
+}
+
+function showInstallGuide(visible) {
+  byId("install-guide").hidden = !visible;
+  byId("install-toggle").setAttribute("aria-expanded", String(visible));
+  if (visible) byId("install-guide").scrollIntoView({ block: "nearest" });
 }
 
 async function request(computer, path, init = {}) {
@@ -184,25 +243,57 @@ function changeSubscription(computer, endpoint, method) {
 }
 
 async function togglePush(computer) {
+  if (!computer.endpoint) {
+    await enableAlerts([computer]);
+    return;
+  }
   pending.add(computer.id);
   try {
-    if (computer.endpoint) {
-      await changeSubscription(computer, computer.endpoint, "DELETE");
-      delete computer.endpoint;
-      delete computer.pushUpdated;
-      message = "disabled";
-    } else {
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true, applicationServerKey: keyBytes(pushKeys.get(computer.id))
-      });
-      await changeSubscription(computer, subscription.endpoint, "POST");
-      computer.endpoint = subscription.endpoint;
-      computer.pushUpdated = Date.now();
-      message = "enabled";
-    }
+    await changeSubscription(computer, computer.endpoint, "DELETE");
+    delete computer.endpoint;
+    delete computer.pushUpdated;
+    message = "disabled";
+    setupFeedback = "";
     save();
   } catch { message = "pushError"; }
   finally { pending.delete(computer.id); render(); }
+}
+
+async function enableAlerts(candidates = settings.computers) {
+  if (!standalone) {
+    showInstallGuide(true);
+    return;
+  }
+  if (!settings.computers.length) {
+    form.elements.computer.focus();
+    return;
+  }
+  const available = candidates.filter(computer =>
+    !computer.endpoint && !pending.has(computer.id) && pushKeys.has(computer.id));
+  if (!available.length || enabling) return;
+  const key = pushKeys.get(available[0].id);
+  const computers = available.filter(computer => pushKeys.get(computer.id) === key);
+  enabling = true;
+  setupFeedback = "";
+  for (const computer of computers) pending.add(computer.id);
+  renderSetup();
+  try {
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: keyBytes(key)
+    });
+    const results = await Promise.allSettled(computers.map(async computer => {
+      await changeSubscription(computer, subscription.endpoint, "POST");
+      computer.endpoint = subscription.endpoint;
+      computer.pushUpdated = Date.now();
+    }));
+    setupFeedback = results.some(result => result.status === "rejected") ? "pushError" : "enabled";
+    save();
+  } catch { setupFeedback = "pushError"; }
+  finally {
+    for (const computer of computers) pending.delete(computer.id);
+    enabling = false;
+    render();
+  }
 }
 
 async function removeComputer(computer) {
@@ -240,11 +331,18 @@ byId("language").addEventListener("click", () => {
   save();
   render();
 });
+byId("install-toggle").addEventListener("click", () => showInstallGuide(byId("install-guide").hidden));
+byId("enable-alerts").addEventListener("click", () => enableAlerts());
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").then(() => navigator.serviceWorker.ready).then(ready => {
     if (ready.pushManager) registration = ready;
+    else serviceWorkerFailed = true;
     void sync();
-  }).catch(() => {});
+    renderSetup();
+  }).catch(() => {
+    serviceWorkerFailed = true;
+    renderSetup();
+  });
 }
 document.addEventListener("visibilitychange", sync);
 setInterval(sync, 30000);
