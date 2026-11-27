@@ -2,6 +2,8 @@ const byId = id => document.getElementById(id);
 const form = byId("pair");
 const dictionaries = {
   ar: {
+    "about-button": "عن التطبيق", "about-title": "عن ريست نوت",
+    "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
     "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز ربط الإنترنت", save: "ربط الكمبيوتر",
     "activity-title": "أجهزة الكمبيوتر", empty: "انسخ رمز ربط الإنترنت من RestNote على ويندوز.",
     "setup-title": "إعداد RestNote على الآيفون", "install-title": "ثبّت RestNote على الشاشة الرئيسية",
@@ -31,6 +33,8 @@ const dictionaries = {
     copy: "نسخ", move: "نقل", installer: "تثبيت", connection: "اتصال", done: "اكتمل", action: "محتاج تدخل", error: "خطأ"
   },
   en: {
+    "about-button": "About", "about-title": "About RestNote",
+    "about-credit": "Developed by Ibrahem Khaled El Sawaf", "about-close": "Close",
     "add-title": "Add computer", "name-label": "Computer name", "code-label": "Internet pairing code", save: "Pair computer",
     "activity-title": "Computers", empty: "Copy the internet pairing code from RestNote on Windows.",
     "setup-title": "Set up RestNote on iPhone", "install-title": "Add RestNote to your Home Screen",
@@ -152,7 +156,8 @@ function render() {
   document.documentElement.lang = settings.language;
   document.documentElement.dir = settings.language === "ar" ? "rtl" : "ltr";
   for (const id of ["add-title", "name-label", "code-label", "save", "activity-title",
-    "setup-title", "install-title", "install-toggle", "install-share", "install-add", "install-open", "alerts-title"]) {
+    "setup-title", "install-title", "install-toggle", "install-share", "install-add", "install-open", "alerts-title",
+    "about-button", "about-title", "about-credit", "about-close"]) {
     byId(id).textContent = t(id);
   }
   byId("language").textContent = settings.language === "ar" ? "English" : "العربية";
@@ -382,6 +387,8 @@ byId("language").addEventListener("click", () => {
 });
 byId("install-toggle").addEventListener("click", () => showInstallGuide(byId("install-guide").hidden));
 byId("enable-alerts").addEventListener("click", () => enableAlerts());
+byId("about-button").addEventListener("click", () => byId("about-dialog").showModal());
+byId("about-close").addEventListener("click", () => byId("about-dialog").close());
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").then(() => navigator.serviceWorker.ready).then(ready => {
     if (ready.pushManager) registration = ready;

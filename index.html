@@ -11,14 +11,16 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./restnote-touch-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./restnote-app-192.png">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./app.js" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=6">
+  <script src="./app.js?v=6" type="module"></script>
 </head>
 <body>
   <main>
     <header>
-      <img src="./icon.png" width="54" height="54" alt="">
-      <h1>RestNote</h1>
+      <div class="brand">
+        <img src="./restnote-app-192.png" width="48" height="48" alt="">
+        <h1>RestNote</h1>
+      </div>
       <button id="language" type="button" class="quiet">English</button>
     </header>
     <section id="setup" aria-labelledby="setup-title">
@@ -54,6 +56,16 @@
       <p id="empty"></p>
       <div id="computers"></div>
     </section>
+    <footer>
+      <button id="about-button" type="button" class="quiet" aria-haspopup="dialog">عن التطبيق</button>
+    </footer>
+    <dialog id="about-dialog" aria-labelledby="about-title">
+      <img src="./restnote-app-192.png" width="64" height="64" alt="">
+      <h2 id="about-title">عن ريست نوت</h2>
+      <p id="about-credit">تطوير ابراهيم خالد الصواف</p>
+      <p>© 2026</p>
+      <button id="about-close" type="button" class="quiet">إغلاق</button>
+    </dialog>
   </main>
 </body>
 </html>
