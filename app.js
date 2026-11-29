@@ -2,7 +2,7 @@ const byId = id => document.getElementById(id);
 const form = byId("pair");
 const dictionaries = {
   ar: {
-    arrivedFolder: "مجلد", copiedFolder: "تم النسخ", movedFolder: "تم النقل", deletedFolder: "تم الحذف", doneFolder: "تم", copyFolder: "نسخ مجلد", moveFolder: "نقل مجلد", activeTasks: "مهام شغّالة", runningTask: "شغّالة", job: "مهمة",
+    arrivedFolder: "مجلد", copiedFolder: "تم النسخ", movedFolder: "تم النقل", deletedFolder: "تم الحذف", doneFolder: "تم", copyFolder: "نسخ مجلد", moveFolder: "نقل مجلد", activeTasks: "المهام الجارية", runningTask: "قيد التنفيذ", job: "مهمة",
     "about-button": "عن التطبيق", "about-title": "عن RestNote",
     "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
     "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز الربط من ٦ أرقام", save: "ربط الكمبيوتر",
@@ -118,6 +118,55 @@ function action(label, callback) {
   return button;
 }
 
+const jobOperations = [
+  ["Copying folder","نسخ مجلد"],
+  ["Moving folder","نقل مجلد"],
+  ["Copy","نسخ"],
+  ["Move","نقل"],
+  ["Copying","نسخ"],
+  ["Moving","نقل"],
+  ["Deleting","حذف"],
+  ["Downloading","تنزيل"],
+  ["Uploading","رفع"],
+  ["Uninstalling","إلغاء التثبيت"],
+  ["Installing","تثبيت"],
+  ["Updating","تحديث"],
+  ["Exporting","تصدير"],
+  ["Importing","استيراد"],
+  ["Rendering","تصيير"],
+  ["Extracting","فك الضغط"],
+  ["Compressing","ضغط"],
+  ["Converting","تحويل"],
+  ["Syncing","مزامنة"],
+  ["Backing up","نسخ احتياطي"],
+  ["Scanning","فحص"],
+  ["Building","بناء"],
+  ["Python job","مهمة Python"],
+  ["Node.js build / test","بناء أو اختبار Node.js"],
+];
+
+function jobName(value, language) {
+  const useArabic = language === "ar";
+  const separator = " · ";
+  const translate = (label, dictionary) => {
+    const entry = dictionary.find(pair => pair.includes(label));
+    return entry ? entry[useArabic ? 1 : 0] : label;
+  };
+  const first = value.indexOf(separator);
+  if (first < 0) return translate(value, jobOperations);
+  const prefix = value.slice(0, first);
+  const transfers = jobOperations.slice(0, 4);
+  if (transfers.some(pair => pair.includes(prefix)))
+    return translate(prefix, transfers) + value.slice(first);
+  const last = value.lastIndexOf(separator) + separator.length;
+  return value.slice(0, last) + translate(value.slice(last), jobOperations.slice(4));
+}
+
+const jobPercent = {
+  ar: new Intl.NumberFormat("ar-EG", { style: "percent" }),
+  en: new Intl.NumberFormat("en", { style: "percent" })
+};
+
 function card(computer) {
   const article = make("article");
   const heading = make("div", "", "computer");
@@ -144,12 +193,14 @@ function card(computer) {
     for (const job of jobs) {
       const row = make("li");
       const heading = make("div", "", "job-heading");
-      heading.append(make("span", job.name), make("strong", job.percent < 0 ? t("runningTask") : job.percent + "%"));
+      const title = make("span", jobName(job.name, settings.language));
+      title.dir = "auto";
+      heading.append(title, make("strong", job.percent < 0 ? t("runningTask") : jobPercent[settings.language].format(job.percent / 100)));
       row.append(heading);
       const bar = make("progress");
       bar.max = 100;
       if (job.percent >= 0) bar.value = job.percent;
-      bar.setAttribute("aria-label", job.name);
+      bar.setAttribute("aria-label", title.textContent);
       row.append(bar);
       list.append(row);
     }
@@ -172,7 +223,7 @@ function card(computer) {
       const isFolder = ["arrived", "copy", "move"].includes(event.kind) && detail.startsWith(folder);
       const isDeleted = event.kind === "arrived" && detail.startsWith(deleted);
       const kind = isJob ? "job" : isDeleted ? "arrivedFolder" : isFolder ? event.kind + "Folder" : event.kind;
-      const name = isJob ? detail.slice(job.length) : isDeleted ? detail.slice(deleted.length) : isFolder ? detail.slice(folder.length) : detail;
+      const name = isJob ? jobName(detail.slice(job.length), settings.language) : isDeleted ? detail.slice(deleted.length) : isFolder ? detail.slice(folder.length) : detail;
       const state = event.state === "done" && (isFolder || isDeleted) ?
         isDeleted ? "deletedFolder" : event.kind === "copy" ? "copiedFolder" : event.kind === "move" ? "movedFolder" : "doneFolder" :
         event.state;
@@ -488,6 +539,7 @@ document.addEventListener("visibilitychange", sync);
 setInterval(sync, 5000);
 render();
 void sync();
+
 
 
 
