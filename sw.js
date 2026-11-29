@@ -1,6 +1,6 @@
-const shell = "restnote-shell-v17";
+const shell = "restnote-shell-v18";
 const files = [
-  "./", "./index.html", "./style.css?v=17", "./app.js?v=17", "./manifest.webmanifest", "./icon.png",
+  "./", "./index.html", "./style.css?v=18", "./app.js?v=18", "./manifest.webmanifest", "./icon.png",
   "./restnote-touch-180.png", "./restnote-app-192.png", "./restnote-app-512.png"
 ];
 self.addEventListener("install", event => {
@@ -27,6 +27,7 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil(self.clients.openWindow(self.registration.scope));
 });
+
 
 
 
