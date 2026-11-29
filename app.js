@@ -6,6 +6,7 @@ const dictionaries = {
     "about-button": "عن التطبيق", "about-title": "عن RestNote",
     "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
     "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز الربط من ٦ أرقام", save: "ربط الكمبيوتر",
+    "clear-activity": "مسح النشاط",
     "activity-title": "أجهزة الكمبيوتر", empty: "اطلب رمز من ٦ أرقام من RestNote على ويندوز.",
     "setup-title": "إعداد RestNote على الآيفون", "install-title": "ثبّت RestNote على الشاشة الرئيسية",
     "install-toggle": "طريقة التثبيت", "install-share": "في Safari اضغط «مشاركة».",
@@ -38,6 +39,7 @@ const dictionaries = {
     "about-button": "About", "about-title": "About RestNote",
     "about-credit": "Developed by Ibrahem Khaled El Sawaf", "about-close": "Close",
     "add-title": "Add computer", "name-label": "Computer name", "code-label": "6-digit pairing code", save: "Pair computer",
+    "clear-activity": "Clear activity",
     "activity-title": "Computers", empty: "Get a 6-digit code from RestNote on Windows.",
     "setup-title": "Set up RestNote on iPhone", "install-title": "Add RestNote to your Home Screen",
     "install-toggle": "Show installation steps", "install-share": "Tap Share in Safari.",
@@ -177,9 +179,10 @@ function card(computer) {
 }
 
 function render() {
+  byId("clear-activity").disabled = !settings.computers.some(computer => computer.events.length);
   document.documentElement.lang = settings.language;
   document.documentElement.dir = settings.language === "ar" ? "rtl" : "ltr";
-  for (const id of ["add-title", "name-label", "code-label", "save", "activity-title",
+  for (const id of ["add-title", "name-label", "code-label", "save", "activity-title", "clear-activity",
     "setup-title", "install-title", "install-toggle", "install-share", "install-add", "install-open", "alerts-title",
     "about-button", "about-title", "about-credit", "about-close"]) {
     byId(id).textContent = t(id);
@@ -449,6 +452,11 @@ form.addEventListener("submit", async event => {
   }
   render();
 });
+byId("clear-activity").addEventListener("click", () => {
+  for (const computer of settings.computers) computer.events = [];
+  save();
+  render();
+});
 byId("language").addEventListener("click", () => {
   settings.language = settings.language === "ar" ? "en" : "ar";
   save();
@@ -473,6 +481,7 @@ document.addEventListener("visibilitychange", sync);
 setInterval(sync, 5000);
 render();
 void sync();
+
 
 
 
