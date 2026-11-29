@@ -2,7 +2,7 @@ const byId = id => document.getElementById(id);
 const form = byId("pair");
 const dictionaries = {
   ar: {
-    activeTasks: "مهام شغّالة", runningTask: "شغّالة", job: "مهمة",
+    arrivedFolder: "مجلد", copiedFolder: "تم النسخ", movedFolder: "تم النقل", deletedFolder: "تم الحذف", doneFolder: "تم", copyFolder: "نسخ مجلد", moveFolder: "نقل مجلد", activeTasks: "مهام شغّالة", runningTask: "شغّالة", job: "مهمة",
     "about-button": "عن التطبيق", "about-title": "عن RestNote",
     "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
     "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز الربط من ٦ أرقام", save: "ربط الكمبيوتر",
@@ -35,7 +35,7 @@ const dictionaries = {
     copy: "نسخ", move: "نقل", installer: "تثبيت", connection: "اتصال", done: "اكتمل", action: "محتاج تدخل", error: "خطأ"
   },
   en: {
-    activeTasks: "Running tasks", runningTask: "Running", job: "Task",
+    arrivedFolder: "Folder", copiedFolder: "Copied", movedFolder: "Moved", deletedFolder: "Deleted", doneFolder: "Done", copyFolder: "Copy folder", moveFolder: "Move folder", activeTasks: "Running tasks", runningTask: "Running", job: "Task",
     "about-button": "About", "about-title": "About RestNote",
     "about-credit": "Developed by Ibrahem Khaled El Sawaf", "about-close": "Close",
     "add-title": "Add computer", "name-label": "Computer name", "code-label": "6-digit pairing code", save: "Pair computer",
@@ -166,10 +166,17 @@ function card(computer) {
   else {
     const list = make("ul", "", "events");
     for (const event of computer.events) {
-      const marker = "[RestNote job] ";
-      const isJob = event.kind === "connection" && typeof event.item === "string" && event.item.startsWith(marker);
-      const row = make("li", [t(isJob ? "job" : event.kind), t(event.state),
-        isJob ? event.item.slice(marker.length) : event.item].filter(Boolean).join(" · "));
+      const job = "[RestNote job] ", folder = "[RestNote folder] ", deleted = "[RestNote deleted folder] ";
+      const detail = typeof event.item === "string" ? event.item : "";
+      const isJob = event.kind === "connection" && detail.startsWith(job);
+      const isFolder = ["arrived", "copy", "move"].includes(event.kind) && detail.startsWith(folder);
+      const isDeleted = event.kind === "arrived" && detail.startsWith(deleted);
+      const kind = isJob ? "job" : isDeleted ? "arrivedFolder" : isFolder ? event.kind + "Folder" : event.kind;
+      const name = isJob ? detail.slice(job.length) : isDeleted ? detail.slice(deleted.length) : isFolder ? detail.slice(folder.length) : detail;
+      const state = event.state === "done" && (isFolder || isDeleted) ?
+        isDeleted ? "deletedFolder" : event.kind === "copy" ? "copiedFolder" : event.kind === "move" ? "movedFolder" : "doneFolder" :
+        event.state;
+      const row = make("li", [t(kind), t(state), name].filter(Boolean).join(" · "));
       row.dir = "auto";
       list.append(row);
     }
@@ -481,6 +488,8 @@ document.addEventListener("visibilitychange", sync);
 setInterval(sync, 5000);
 render();
 void sync();
+
+
 
 
 
