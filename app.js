@@ -3,10 +3,10 @@ const form = byId("pair");
 const dictionaries = {
   ar: {
     activeTasks: "مهام شغّالة", runningTask: "شغّالة", job: "مهمة",
-    "about-button": "عن التطبيق", "about-title": "عن ريست نوت",
+    "about-button": "عن التطبيق", "about-title": "عن RestNote",
     "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
-    "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز ربط الإنترنت", save: "ربط الكمبيوتر",
-    "activity-title": "أجهزة الكمبيوتر", empty: "انسخ رمز ربط الإنترنت من RestNote على ويندوز.",
+    "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز الربط من ٦ أرقام", save: "ربط الكمبيوتر",
+    "activity-title": "أجهزة الكمبيوتر", empty: "اطلب رمز من ٦ أرقام من RestNote على ويندوز.",
     "setup-title": "إعداد RestNote على الآيفون", "install-title": "ثبّت RestNote على الشاشة الرئيسية",
     "install-toggle": "طريقة التثبيت", "install-share": "في Safari اضغط «مشاركة».",
     "install-add": "اختار «إضافة إلى الشاشة الرئيسية». لو ظهر «فتح كتطبيق ويب»، فعّله واضغط «إضافة».",
@@ -25,7 +25,7 @@ const dictionaries = {
     testRejected: "خدمة الإشعارات رفضت الإرسال.",
     testUnavailable: "اختبار الإرسال غير متاح على الخادم الحالي.",
     testLocal: "طلبنا إظهار إشعار تجريبي من الآيفون. الاختبار ده بيتحقق من عرض الإشعار على الجهاز فقط.",
-    invalid: "الصق رمز ربط الإنترنت من ويندوز. رمز الشبكة المحلية غير مدعوم هنا.",
+    invalid: "أدخل رمز الـ٦ أرقام من ويندوز.", pairingFailed: "الرمز غير متاح. راجع الاتصال أو اطلب رمز جديد من ويندوز.",
     duplicate: "الكمبيوتر ده مربوط بالفعل.", connecting: "جاري الاتصال…", online: "متصل", denied: "رمز الربط مرفوض",
     unavailable: "تعذّر الاتصال. راجع الإنترنت وإعداد خادم RestNote.", noEvents: "مفيش نشاط لسه.",
     remove: "إزالة", enable: "فعّل تنبيهات شاشة القفل", disable: "أوقف تنبيهات شاشة القفل", enabled: "التنبيهات مفعّلة.",
@@ -37,8 +37,8 @@ const dictionaries = {
     activeTasks: "Running tasks", runningTask: "Running", job: "Task",
     "about-button": "About", "about-title": "About RestNote",
     "about-credit": "Developed by Ibrahem Khaled El Sawaf", "about-close": "Close",
-    "add-title": "Add computer", "name-label": "Computer name", "code-label": "Internet pairing code", save: "Pair computer",
-    "activity-title": "Computers", empty: "Copy the internet pairing code from RestNote on Windows.",
+    "add-title": "Add computer", "name-label": "Computer name", "code-label": "6-digit pairing code", save: "Pair computer",
+    "activity-title": "Computers", empty: "Get a 6-digit code from RestNote on Windows.",
     "setup-title": "Set up RestNote on iPhone", "install-title": "Add RestNote to your Home Screen",
     "install-toggle": "Show installation steps", "install-share": "Tap Share in Safari.",
     "install-add": "Choose Add to Home Screen. Turn on Open as Web App if available, then tap Add.",
@@ -57,7 +57,7 @@ const dictionaries = {
     testRejected: "The push service rejected the delivery request.",
     testUnavailable: "The current server does not support this delivery test.",
     testLocal: "A local test notification was requested. This only checks how the iPhone displays notifications.",
-    invalid: "Paste the internet pairing code from Windows. Local network pairing is unavailable here.",
+    invalid: "Enter the 6-digit pairing code from Windows.", pairingFailed: "Code unavailable. Check your connection or get a fresh code from Windows.",
     duplicate: "This computer is already paired.", connecting: "Connecting…", online: "Connected", denied: "Pairing code rejected",
     unavailable: "Couldn’t connect. Check your internet connection and RestNote server settings.", noEvents: "No activity yet.",
     remove: "Remove", enable: "Enable lock screen alerts", disable: "Disable lock screen alerts", enabled: "Alerts enabled.",
@@ -138,17 +138,17 @@ function card(computer) {
   const jobs = activeJobs.get(computer.id) ?? [];
   if (jobs.length) {
     article.append(make("h3", t("activeTasks")));
-    const list = make("ul", "", "events");
+    const list = make("ul", "", "live-jobs");
     for (const job of jobs) {
       const row = make("li");
-      row.append(make("span", job.name + " · " + (job.percent < 0 ? t("runningTask") : job.percent + "%")));
-      if (job.percent >= 0) {
-        const bar = make("progress");
-        bar.max = 100;
-        bar.value = job.percent;
-        bar.setAttribute("aria-label", job.name);
-        row.append(bar);
-      }
+      const heading = make("div", "", "job-heading");
+      heading.append(make("span", job.name), make("strong", job.percent < 0 ? t("runningTask") : job.percent + "%"));
+      row.append(heading);
+      const bar = make("progress");
+      bar.max = 100;
+      if (job.percent >= 0) bar.value = job.percent;
+      bar.setAttribute("aria-label", job.name);
+      row.append(bar);
       list.append(row);
     }
     article.append(list);
@@ -392,11 +392,50 @@ async function removeComputer(computer) {
   finally { pending.delete(computer.id); render(); }
 }
 
-form.addEventListener("submit", event => {
+const pairingServer = "https://relay-notifications.relay-171b9fd44ec7.workers.dev";
+
+async function redeemPairingCode(code) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(pairingServer + "/v3/pairing/redeem", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }), signal: controller.signal, redirect: "error"
+    });
+    if (!response.ok) throw new Error("Pairing code unavailable");
+    const { channel, reader } = await response.json();
+    const value = pairingServer + "/v1/" + channel + "#" + reader;
+    if (!parse(value)) throw new Error("Invalid pairing response");
+    return value;
+  } finally { clearTimeout(timeout); }
+}
+
+const codeInput = byId("pair-code");
+const codeCells = [...form.querySelectorAll(".pair-code-cells > span")];
+function updateCodeCells() {
+  codeInput.value = codeInput.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/[^0-9]/g, "").slice(0, 6);
+  codeCells.forEach((cell, index) => {
+    cell.textContent = codeInput.value[index] ?? "";
+    cell.classList.toggle("current", index === Math.min(codeInput.value.length, 5));
+  });
+}
+codeInput.addEventListener("input", updateCodeCells);
+updateCodeCells();
+
+form.addEventListener("submit", async event => {
   event.preventDefault();
+  const saveButton = byId("save");
+  if (saveButton.disabled) return;
   const formData = new FormData(form);
-  const code = String(formData.get("code")).trim();
+  updateCodeCells();
+  let code = codeInput.value;
   const name = String(formData.get("computer")).trim();
+  if (name && /^[0-9]{6}$/.test(code)) {
+    saveButton.disabled = true;
+    try { code = await redeemPairingCode(code); }
+    catch { message = "pairingFailed"; render(); return; }
+    finally { saveButton.disabled = false; }
+  }
   if (!name || !parse(code)) message = "invalid";
   else if (settings.computers.some(item => item.code === code)) message = "duplicate";
   else {
@@ -404,6 +443,8 @@ form.addEventListener("submit", event => {
     settings.computers.push({ id: crypto.randomUUID(), name, code, cursor: 0, events: [], session: "" });
     save();
     form.reset();
+    updateCodeCells();
+    form.closest("details").open = false;
     void sync();
   }
   render();
@@ -429,6 +470,12 @@ if ("serviceWorker" in navigator) {
   });
 }
 document.addEventListener("visibilitychange", sync);
-setInterval(sync, 30000);
+setInterval(sync, 5000);
 render();
 void sync();
+
+
+
+
+
+

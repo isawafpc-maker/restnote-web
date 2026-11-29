@@ -1,6 +1,6 @@
-const shell = "restnote-shell-v8";
+const shell = "restnote-shell-v15";
 const files = [
-  "./", "./index.html", "./style.css?v=8", "./app.js?v=8", "./manifest.webmanifest", "./icon.png",
+  "./", "./index.html", "./style.css?v=15", "./app.js?v=15", "./manifest.webmanifest", "./icon.png",
   "./restnote-touch-180.png", "./restnote-app-192.png", "./restnote-app-512.png"
 ];
 self.addEventListener("install", event => {
@@ -19,7 +19,7 @@ self.addEventListener("fetch", event => {
 });
 self.addEventListener("push", event => {
   event.waitUntil(self.registration.showNotification("RestNote", {
-    body: "في نشاط جديد على ويندوز. افتح ريست نوت للتفاصيل.",
+    body: "في نشاط جديد على ويندوز. افتح RestNote للتفاصيل.",
     icon: "./icon.png"
   }));
 });
@@ -27,3 +27,10 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil(self.clients.openWindow(self.registration.scope));
 });
+
+
+
+
+
+
+

@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101b18">
+  <meta name="theme-color" content="#0d1624">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>RestNote · ريست نوت</title>
+  <title>RestNote</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./restnote-touch-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./restnote-app-192.png">
-  <link rel="stylesheet" href="./style.css?v=8">
-  <script src="./app.js?v=8" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=15">
+  <script src="./app.js?v=15" type="module"></script>
 </head>
 <body>
   <main>
@@ -23,6 +23,25 @@
       </div>
       <button id="language" type="button" class="quiet">English</button>
     </header>
+    <section class="workspace">
+      <h2 id="activity-title">أجهزة الكمبيوتر</h2>
+      <p id="empty"></p>
+      <div id="computers"></div>
+    </section>
+    <details class="pair-box">
+      <summary id="add-title">أضف كمبيوتر</summary>
+      <form id="pair">
+        <label><span id="name-label">اسم الكمبيوتر</span><input name="computer" maxlength="70" required></label>
+        <label><span id="code-label">رمز الربط من ٦ أرقام</span>
+          <span class="pair-code" dir="ltr">
+            <span class="pair-code-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></span>
+            <input id="pair-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false">
+          </span>
+        </label>
+        <button id="save">ربط الكمبيوتر</button>
+      </form>
+      <p id="feedback" role="status"></p>
+    </details>
     <section id="setup" aria-labelledby="setup-title">
       <h2 id="setup-title">إعداد RestNote على الآيفون</h2>
       <div class="setup-step">
@@ -42,26 +61,12 @@
         <p id="setup-feedback" role="status"></p>
       </div>
     </section>
-    <section>
-      <h2 id="add-title">أضف كمبيوتر</h2>
-      <form id="pair">
-        <label><span id="name-label">اسم الكمبيوتر</span><input name="computer" maxlength="70" required></label>
-        <label><span id="code-label">رمز ربط الإنترنت</span><input name="code" type="password" dir="ltr" maxlength="2048" required spellcheck="false" autocapitalize="none" autocomplete="off"></label>
-        <button id="save">ربط الكمبيوتر</button>
-      </form>
-      <p id="feedback" role="status"></p>
-    </section>
-    <section>
-      <h2 id="activity-title">أجهزة الكمبيوتر</h2>
-      <p id="empty"></p>
-      <div id="computers"></div>
-    </section>
     <footer>
       <button id="about-button" type="button" class="quiet" aria-haspopup="dialog">عن التطبيق</button>
     </footer>
     <dialog id="about-dialog" aria-labelledby="about-title">
       <img src="./restnote-app-192.png" width="64" height="64" alt="">
-      <h2 id="about-title">عن ريست نوت</h2>
+      <h2 id="about-title">عن RestNote</h2>
       <p id="about-credit">تطوير ابراهيم خالد الصواف</p>
       <p>© 2026</p>
       <button id="about-close" type="button" class="quiet">إغلاق</button>
@@ -69,3 +74,11 @@
   </main>
 </body>
 </html>
+
+
+
+
+
+
+
+
