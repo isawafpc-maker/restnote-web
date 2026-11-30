@@ -2,6 +2,7 @@ const byId = id => document.getElementById(id);
 const form = byId("pair");
 const dictionaries = {
   ar: {
+    from: "من", to: "إلى", unknown: "غير معروف", file: "ملف", folder: "مجلد", removed: "اختفى من المسار", rename: "تغيّر الاسم", recycle: "إلى سلة المحذوفات",
     arrivedFolder: "مجلد", copiedFolder: "تم النسخ", movedFolder: "تم النقل", deletedFolder: "تم الحذف", doneFolder: "تم", copyFolder: "نسخ مجلد", moveFolder: "نقل مجلد", activeTasks: "المهام الجارية", runningTask: "قيد التنفيذ", job: "مهمة",
     "about-button": "عن التطبيق", "about-title": "عن RestNote",
     "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
@@ -35,6 +36,7 @@ const dictionaries = {
     copy: "نسخ", move: "نقل", installer: "تثبيت", connection: "اتصال", done: "اكتمل", action: "محتاج تدخل", error: "خطأ"
   },
   en: {
+    from: "From", to: "To", unknown: "Unknown", file: "File", folder: "Folder", removed: "Removed from path", rename: "Renamed", recycle: "Recycled",
     arrivedFolder: "Folder", copiedFolder: "Copied", movedFolder: "Moved", deletedFolder: "Deleted", doneFolder: "Done", copyFolder: "Copy folder", moveFolder: "Move folder", activeTasks: "Running tasks", runningTask: "Running", job: "Task",
     "about-button": "About", "about-title": "About RestNote",
     "about-credit": "Developed by Ibrahem Khaled El Sawaf", "about-close": "Close",
@@ -224,11 +226,28 @@ function card(computer) {
       const isDeleted = event.kind === "arrived" && detail.startsWith(deleted);
       const kind = isJob ? "job" : isDeleted ? "arrivedFolder" : isFolder ? event.kind + "Folder" : event.kind;
       const name = isJob ? jobName(detail.slice(job.length), settings.language) : isDeleted ? detail.slice(deleted.length) : isFolder ? detail.slice(folder.length) : detail;
-      const state = event.state === "done" && (isFolder || isDeleted) ?
+      const activity = event.activity;
+      const action = activity?.kind;
+      const state = event.state === "done" && ["removed", "rename", "recycle"].includes(action) ? action :
+        event.state === "done" && activity && action === "copy" ? "copiedFolder" :
+        event.state === "done" && activity && action === "move" ? "movedFolder" :
+        event.state === "done" && (isFolder || isDeleted) ?
         isDeleted ? "deletedFolder" : event.kind === "copy" ? "copiedFolder" : event.kind === "move" ? "movedFolder" : "doneFolder" :
         event.state;
       const row = make("li", [t(kind), t(state), name].filter(Boolean).join(" · "));
       row.dir = "auto";
+      if (activity && typeof activity.folder === "boolean") {
+        for (const side of ["from", "to"]) {
+          const line = make("div", "", "file-activity");
+          const path = make("bdi", typeof activity[side] === "string" ? activity[side] : t("unknown"));
+          path.dir = typeof activity[side] === "string" ? "ltr" : "auto";
+          line.append(make("span", t(side) + " "), path);
+          row.append(line);
+        }
+        const date = new Date(activity.time);
+        const time = Number.isFinite(date.getTime()) ? date.toLocaleString(settings.language) : "";
+        row.append(make("div", [t(activity.folder ? "folder" : "file"), time].filter(Boolean).join(" · "), "file-activity"));
+      }
       list.append(row);
     }
     article.append(list);

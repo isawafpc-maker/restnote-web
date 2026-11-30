@@ -15,6 +15,7 @@ article{padding-block:11px;border-top:1px solid var(--border);overflow-wrap:anyw
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin-block:8px}
 .events{padding-inline-start:22px;margin-block:5px}
 .events li{padding-block:5px}
+.file-activity{font-size:.89em;overflow-wrap:anywhere;margin-block-start:3px}
 article h3 { font-size: 1rem; margin-block: 12px 4px; }
 article progress { display: block; width: 100%; accent-color: var(--mint); }
 :focus-visible{outline:2px solid var(--mint);outline-offset:3px}
