@@ -78,6 +78,7 @@ try {
 } catch {}
 const statuses = new Map();
 const activeJobs = new Map();
+const computerHealth = new Map();
 const pushKeys = new Map();
 const nextKeyCheck = new Map();
 const pending = new Set();
@@ -188,6 +189,23 @@ function card(computer) {
   remove.disabled = pending.has(computer.id);
   controls.append(remove);
   article.append(heading, controls);
+  const health = computerHealth.get(computer.id);
+  if (health && ["online", "internet"].includes(statuses.get(computer.id))) {
+    const card = make("section", "", "health-card");
+    card.append(make("h3", settings.language === "ar" ? "صحة الكمبيوتر" : "Computer health"));
+    for (const [key, en, ar] of [["cpu", "CPU", "المعالج"], ["memory", "RAM", "الرام"], ["disk", "System disk", "قرص النظام"]]) {
+      const value = health[key];
+      if (!Number.isInteger(value) || value < 0 || value > 100) continue;
+      const row = make("div", "", "health-row");
+      row.append(make("span", settings.language === "ar" ? ar : en), make("strong", value + "%"));
+      const bar = make("progress");
+      bar.max = 100;
+      bar.value = value;
+      row.append(bar);
+      card.append(row);
+    }
+    article.append(card);
+  }
   const jobs = activeJobs.get(computer.id) ?? [];
   if (jobs.length) {
     article.append(make("h3", t("activeTasks")));
@@ -324,6 +342,8 @@ async function poll(computer) {
     if (!settings.computers.includes(computer)) return;
     if (!Array.isArray(feed.events) || !Number.isSafeInteger(feed.latest) || typeof feed.session !== "string") throw new Error("unavailable");
     statuses.set(computer.id, "online");
+    if (feed.health && typeof feed.health === "object") computerHealth.set(computer.id, feed.health);
+    else computerHealth.delete(computer.id);
     activeJobs.set(computer.id, Array.isArray(feed.jobs) ? feed.jobs.filter(job =>
       typeof job?.name === "string" && Number.isInteger(job.percent) && job.percent >= -1 && job.percent < 100) : []);
     if (feed.session !== computer.session || feed.latest !== computer.cursor) {
