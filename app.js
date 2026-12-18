@@ -25,7 +25,7 @@ const dictionaries = {
     testNotification: "اختبر إشعار الآيفون",
     testAccepted: "Apple قبلت الإرسال. راجع شاشة القفل أو مركز الإشعارات.",
     testRejected: "خدمة الإشعارات رفضت الإرسال.",
-    testUnavailable: "اختبار الإرسال غير متاح على الخادم الحالي.",
+    testUnavailable: "تعذّر إرسال الاختبار من الخادم. جرّب تاني وراجع اتصال RestNote.",
     testLocal: "طلبنا إظهار إشعار تجريبي من الآيفون. الاختبار ده بيتحقق من عرض الإشعار على الجهاز فقط.",
     invalid: "أدخل رمز الـ٦ أرقام من ويندوز.", pairingFailed: "الرمز غير متاح. راجع الاتصال أو اطلب رمز جديد من ويندوز.",
     duplicate: "الكمبيوتر ده مربوط بالفعل.", connecting: "جاري الاتصال…", online: "متصل", denied: "رمز الربط مرفوض",
@@ -59,7 +59,7 @@ const dictionaries = {
     testNotification: "Test iPhone notification",
     testAccepted: "Apple accepted the delivery request. Check the Lock Screen or Notification Center.",
     testRejected: "The push service rejected the delivery request.",
-    testUnavailable: "The current server does not support this delivery test.",
+    testUnavailable: "The server could not send the test. Try again and check the RestNote connection.",
     testLocal: "A local test notification was requested. This only checks how the iPhone displays notifications.",
     invalid: "Enter the 6-digit pairing code from Windows.", pairingFailed: "Code unavailable. Check your connection or get a fresh code from Windows.",
     duplicate: "This computer is already paired.", connecting: "Connecting…", online: "Connected", denied: "Pairing code rejected",
@@ -86,6 +86,7 @@ const testResults = new Map();
 let registration;
 let message = "";
 let serviceWorkerFailed = !("serviceWorker" in navigator);
+let localSubscriptionReady = false;
 let setupFeedback = "";
 let enabling = false;
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -294,7 +295,8 @@ function renderSetup() {
   byId("install-toggle").hidden = Boolean(standalone);
   const computers = settings.computers;
   const ready = computers.some(computer => !computer.endpoint && pushKeys.has(computer.id));
-  const alreadyEnabled = computers.length > 0 && computers.every(computer => computer.endpoint);
+  const alreadyEnabled = localSubscriptionReady && window.Notification?.permission === "granted" &&
+    computers.length > 0 && computers.every(computer => computer.endpoint);
   const denied = window.Notification?.permission === "denied";
   byId("setup").hidden = Boolean(standalone && alreadyEnabled && !denied);
   let state = "alertWaiting";
@@ -429,10 +431,7 @@ async function testNotification(computer) {
       ? { message: "testAccepted" }
       : { message: "testRejected", detail: result.reason || String(result.status) });
   } catch {
-    try {
-      await registration.showNotification("RestNote", { body: t("testLocal"), icon: "./icon.png" });
-      testResults.set(computer.id, { message: "testLocal" });
-    } catch { testResults.set(computer.id, { message: "testUnavailable" }); }
+    testResults.set(computer.id, { message: "testUnavailable" });
   } finally {
     pending.delete(computer.id);
     render();
@@ -461,6 +460,7 @@ async function enableAlerts(candidates = settings.computers) {
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true, applicationServerKey: keyBytes(key)
     });
+    localSubscriptionReady = true;
     const results = await Promise.allSettled(computers.map(async computer => {
       await changeSubscription(computer, subscription.endpoint, "POST");
       computer.endpoint = subscription.endpoint;
@@ -564,9 +564,28 @@ byId("enable-alerts").addEventListener("click", () => enableAlerts());
 byId("about-button").addEventListener("click", () => byId("about-dialog").showModal());
 byId("about-close").addEventListener("click", () => byId("about-dialog").close());
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").then(() => navigator.serviceWorker.ready).then(ready => {
+  navigator.serviceWorker.register("./sw.js").then(() => navigator.serviceWorker.ready).then(async ready => {
     if (ready.pushManager) registration = ready;
     else serviceWorkerFailed = true;
+    if (registration) {
+      let current;
+      try { current = await registration.pushManager.getSubscription(); }
+      catch {
+        serviceWorkerFailed = true;
+        renderSetup();
+        return;
+      }
+      localSubscriptionReady = Boolean(current);
+      let changed = false;
+      for (const computer of settings.computers) {
+        if (computer.endpoint && computer.endpoint !== current?.endpoint) {
+          delete computer.endpoint;
+          delete computer.pushUpdated;
+          changed = true;
+        }
+      }
+      if (changed) save();
+    }
     void sync();
     renderSetup();
   }).catch(() => {
