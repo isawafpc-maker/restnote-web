@@ -1,3 +1,4 @@
+import {openMonitor,forgetMonitor,normalize} from "./monitor.js?v=23";
 const byId = id => document.getElementById(id);
 const form = byId("pair");
 const dictionaries = {
@@ -6,9 +7,9 @@ const dictionaries = {
     arrivedFolder: "مجلد", copiedFolder: "تم النسخ", movedFolder: "تم النقل", deletedFolder: "تم الحذف", doneFolder: "تم", copyFolder: "نسخ مجلد", moveFolder: "نقل مجلد", activeTasks: "المهام الجارية", runningTask: "قيد التنفيذ", job: "مهمة",
     "about-button": "عن التطبيق", "about-title": "عن RestNote",
     "about-credit": "تطوير ابراهيم خالد الصواف", "about-close": "إغلاق",
-    "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز الربط من ٦ أرقام", save: "ربط الكمبيوتر",
+    "add-title": "أضف كمبيوتر", "name-label": "اسم الكمبيوتر", "code-label": "رمز الإشعارات من ٦ خانات", save: "ربط الكمبيوتر",
     "clear-activity": "مسح النشاط",
-    "activity-title": "أجهزة الكمبيوتر", empty: "اطلب رمز من ٦ أرقام من RestNote على ويندوز.",
+    "activity-title": "أجهزة الكمبيوتر", empty: "اطلب رمز من ٦ خانات من RestNote على ويندوز.",
     "setup-title": "إعداد RestNote على الآيفون", "install-title": "ثبّت RestNote على الشاشة الرئيسية",
     "install-toggle": "طريقة التثبيت", "install-share": "في Safari اضغط «مشاركة».",
     "install-add": "اختار «إضافة إلى الشاشة الرئيسية». لو ظهر «فتح كتطبيق ويب»، فعّله واضغط «إضافة».",
@@ -25,9 +26,9 @@ const dictionaries = {
     testNotification: "اختبر إشعار الآيفون",
     testAccepted: "Apple قبلت الإرسال. راجع شاشة القفل أو مركز الإشعارات.",
     testRejected: "خدمة الإشعارات رفضت الإرسال.",
-    testUnavailable: "تعذّر إرسال الاختبار من الخادم. جرّب تاني وراجع اتصال RestNote.",
+    testUnavailable: "اختبار الإرسال غير متاح على الخادم الحالي.",
     testLocal: "طلبنا إظهار إشعار تجريبي من الآيفون. الاختبار ده بيتحقق من عرض الإشعار على الجهاز فقط.",
-    invalid: "أدخل رمز الـ٦ أرقام من ويندوز.", pairingFailed: "الرمز غير متاح. راجع الاتصال أو اطلب رمز جديد من ويندوز.",
+    invalid: "أدخل رمز الـ٦ خانات من ويندوز.", pairingFailed: "الرمز غير متاح. راجع الاتصال أو اطلب رمز جديد من ويندوز.",
     duplicate: "الكمبيوتر ده مربوط بالفعل.", connecting: "جاري الاتصال…", online: "متصل", denied: "رمز الربط مرفوض",
     unavailable: "تعذّر الاتصال. راجع الإنترنت وإعداد خادم RestNote.", noEvents: "مفيش نشاط لسه.",
     remove: "إزالة", enable: "فعّل تنبيهات شاشة القفل", disable: "أوقف تنبيهات شاشة القفل", enabled: "التنبيهات مفعّلة.",
@@ -40,9 +41,9 @@ const dictionaries = {
     arrivedFolder: "Folder", copiedFolder: "Copied", movedFolder: "Moved", deletedFolder: "Deleted", doneFolder: "Done", copyFolder: "Copy folder", moveFolder: "Move folder", activeTasks: "Running tasks", runningTask: "Running", job: "Task",
     "about-button": "About", "about-title": "About RestNote",
     "about-credit": "Developed by Ibrahem Khaled El Sawaf", "about-close": "Close",
-    "add-title": "Add computer", "name-label": "Computer name", "code-label": "6-digit pairing code", save: "Pair computer",
+    "add-title": "Add computer", "name-label": "Computer name", "code-label": "6-character notification code", save: "Pair computer",
     "clear-activity": "Clear activity",
-    "activity-title": "Computers", empty: "Get a 6-digit code from RestNote on Windows.",
+    "activity-title": "Computers", empty: "Get a 6-character code from RestNote on Windows.",
     "setup-title": "Set up RestNote on iPhone", "install-title": "Add RestNote to your Home Screen",
     "install-toggle": "Show installation steps", "install-share": "Tap Share in Safari.",
     "install-add": "Choose Add to Home Screen. Turn on Open as Web App if available, then tap Add.",
@@ -59,9 +60,9 @@ const dictionaries = {
     testNotification: "Test iPhone notification",
     testAccepted: "Apple accepted the delivery request. Check the Lock Screen or Notification Center.",
     testRejected: "The push service rejected the delivery request.",
-    testUnavailable: "The server could not send the test. Try again and check the RestNote connection.",
+    testUnavailable: "The current server does not support this delivery test.",
     testLocal: "A local test notification was requested. This only checks how the iPhone displays notifications.",
-    invalid: "Enter the 6-digit pairing code from Windows.", pairingFailed: "Code unavailable. Check your connection or get a fresh code from Windows.",
+    invalid: "Enter the 6-character notification code from Windows.", pairingFailed: "Code unavailable. Check your connection or get a fresh code from Windows.",
     duplicate: "This computer is already paired.", connecting: "Connecting…", online: "Connected", denied: "Pairing code rejected",
     unavailable: "Couldn’t connect. Check your internet connection and RestNote server settings.", noEvents: "No activity yet.",
     remove: "Remove", enable: "Enable lock screen alerts", disable: "Disable lock screen alerts", enabled: "Alerts enabled.",
@@ -78,7 +79,6 @@ try {
 } catch {}
 const statuses = new Map();
 const activeJobs = new Map();
-const computerHealth = new Map();
 const pushKeys = new Map();
 const nextKeyCheck = new Map();
 const pending = new Set();
@@ -86,7 +86,6 @@ const testResults = new Map();
 let registration;
 let message = "";
 let serviceWorkerFailed = !("serviceWorker" in navigator);
-let localSubscriptionReady = false;
 let setupFeedback = "";
 let enabling = false;
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -186,27 +185,13 @@ function card(computer) {
       controls.append(test);
     }
   }
+  const ar=settings.language==="ar";
+  controls.append(action(ar?"صحة الكمبيوتر والمهام":"PC health & tasks",()=>openMonitor(computer,ar,
+    data=>request(computer,"/monitor",{method:"POST",body:JSON.stringify(data)}),make)));
   const remove = action("remove", () => removeComputer(computer));
   remove.disabled = pending.has(computer.id);
   controls.append(remove);
   article.append(heading, controls);
-  const health = computerHealth.get(computer.id);
-  if (health && ["online", "internet"].includes(statuses.get(computer.id))) {
-    const card = make("section", "", "health-card");
-    card.append(make("h3", settings.language === "ar" ? "صحة الكمبيوتر" : "Computer health"));
-    for (const [key, en, ar] of [["cpu", "CPU", "المعالج"], ["memory", "RAM", "الرام"], ["disk", "System disk", "قرص النظام"]]) {
-      const value = health[key];
-      if (!Number.isInteger(value) || value < 0 || value > 100) continue;
-      const row = make("div", "", "health-row");
-      row.append(make("span", settings.language === "ar" ? ar : en), make("strong", value + "%"));
-      const bar = make("progress");
-      bar.max = 100;
-      bar.value = value;
-      row.append(bar);
-      card.append(row);
-    }
-    article.append(card);
-  }
   const jobs = activeJobs.get(computer.id) ?? [];
   if (jobs.length) {
     article.append(make("h3", t("activeTasks")));
@@ -295,8 +280,7 @@ function renderSetup() {
   byId("install-toggle").hidden = Boolean(standalone);
   const computers = settings.computers;
   const ready = computers.some(computer => !computer.endpoint && pushKeys.has(computer.id));
-  const alreadyEnabled = localSubscriptionReady && window.Notification?.permission === "granted" &&
-    computers.length > 0 && computers.every(computer => computer.endpoint);
+  const alreadyEnabled = computers.length > 0 && computers.every(computer => computer.endpoint);
   const denied = window.Notification?.permission === "denied";
   byId("setup").hidden = Boolean(standalone && alreadyEnabled && !denied);
   let state = "alertWaiting";
@@ -328,7 +312,7 @@ async function request(computer, path, init = {}) {
   const headers = { Authorization: "Bearer " + pairing.token };
   if (init.body) headers["Content-Type"] = "application/json";
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), path==="/monitor" ? 13000 : 7000);
   try {
     const response = await fetch(url, { ...init, headers, signal: controller.signal, redirect: "error", cache: "no-store" });
     if (!response.ok) throw new Error(response.status === 401 ? "denied" : "unavailable");
@@ -344,8 +328,6 @@ async function poll(computer) {
     if (!settings.computers.includes(computer)) return;
     if (!Array.isArray(feed.events) || !Number.isSafeInteger(feed.latest) || typeof feed.session !== "string") throw new Error("unavailable");
     statuses.set(computer.id, "online");
-    if (feed.health && typeof feed.health === "object") computerHealth.set(computer.id, feed.health);
-    else computerHealth.delete(computer.id);
     activeJobs.set(computer.id, Array.isArray(feed.jobs) ? feed.jobs.filter(job =>
       typeof job?.name === "string" && Number.isInteger(job.percent) && job.percent >= -1 && job.percent < 100) : []);
     if (feed.session !== computer.session || feed.latest !== computer.cursor) {
@@ -431,7 +413,10 @@ async function testNotification(computer) {
       ? { message: "testAccepted" }
       : { message: "testRejected", detail: result.reason || String(result.status) });
   } catch {
-    testResults.set(computer.id, { message: "testUnavailable" });
+    try {
+      await registration.showNotification("RestNote", { body: t("testLocal"), icon: "./icon.png" });
+      testResults.set(computer.id, { message: "testLocal" });
+    } catch { testResults.set(computer.id, { message: "testUnavailable" }); }
   } finally {
     pending.delete(computer.id);
     render();
@@ -460,7 +445,6 @@ async function enableAlerts(candidates = settings.computers) {
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true, applicationServerKey: keyBytes(key)
     });
-    localSubscriptionReady = true;
     const results = await Promise.allSettled(computers.map(async computer => {
       await changeSubscription(computer, subscription.endpoint, "POST");
       computer.endpoint = subscription.endpoint;
@@ -480,6 +464,7 @@ async function removeComputer(computer) {
   pending.add(computer.id);
   try {
     if (computer.endpoint) await changeSubscription(computer, computer.endpoint, "DELETE");
+    await forgetMonitor(computer.id);
     settings.computers = settings.computers.filter(item => item !== computer);
     statuses.delete(computer.id);
     activeJobs.delete(computer.id);
@@ -513,7 +498,7 @@ async function redeemPairingCode(code) {
 const codeInput = byId("pair-code");
 const codeCells = [...form.querySelectorAll(".pair-code-cells > span")];
 function updateCodeCells() {
-  codeInput.value = codeInput.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15)).replace(/[^0-9]/g, "").slice(0, 6);
+  codeInput.value = normalize(codeInput.value);
   codeCells.forEach((cell, index) => {
     cell.textContent = codeInput.value[index] ?? "";
     cell.classList.toggle("current", index === Math.min(codeInput.value.length, 5));
@@ -530,7 +515,7 @@ form.addEventListener("submit", async event => {
   updateCodeCells();
   let code = codeInput.value;
   const name = String(formData.get("computer")).trim();
-  if (name && /^[0-9]{6}$/.test(code)) {
+  if (name && /^(?:[0-9]{6}|(?=.*[A-Z])(?=.*[2-9])(?=.*[+$%])[A-HJ-NP-Z2-9+$%]{6})$/.test(code)) {
     saveButton.disabled = true;
     try { code = await redeemPairingCode(code); }
     catch { message = "pairingFailed"; render(); return; }
@@ -564,28 +549,9 @@ byId("enable-alerts").addEventListener("click", () => enableAlerts());
 byId("about-button").addEventListener("click", () => byId("about-dialog").showModal());
 byId("about-close").addEventListener("click", () => byId("about-dialog").close());
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").then(() => navigator.serviceWorker.ready).then(async ready => {
+  navigator.serviceWorker.register("./sw.js").then(() => navigator.serviceWorker.ready).then(ready => {
     if (ready.pushManager) registration = ready;
     else serviceWorkerFailed = true;
-    if (registration) {
-      let current;
-      try { current = await registration.pushManager.getSubscription(); }
-      catch {
-        serviceWorkerFailed = true;
-        renderSetup();
-        return;
-      }
-      localSubscriptionReady = Boolean(current);
-      let changed = false;
-      for (const computer of settings.computers) {
-        if (computer.endpoint && computer.endpoint !== current?.endpoint) {
-          delete computer.endpoint;
-          delete computer.pushUpdated;
-          changed = true;
-        }
-      }
-      if (changed) save();
-    }
     void sync();
     renderSetup();
   }).catch(() => {

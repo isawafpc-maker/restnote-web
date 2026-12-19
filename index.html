@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#0d1624">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://relay-notifications.relay-171b9fd44ec7.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>RestNote</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./restnote-touch-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./restnote-app-192.png">
-  <link rel="stylesheet" href="./style.css?v=22">
-  <script src="./app.js?v=22" type="module"></script>
+  <link rel="stylesheet" href="./style.css?v=23">
+  <script src="./app.js?v=23" type="module"></script>
 </head>
 <body>
   <main>
@@ -35,10 +35,10 @@
       <summary id="add-title">أضف كمبيوتر</summary>
       <form id="pair">
         <label><span id="name-label">اسم الكمبيوتر</span><input name="computer" maxlength="70" required></label>
-        <label><span id="code-label">رمز الربط من ٦ أرقام</span>
+        <label><span id="code-label">رمز الإشعارات من ٦ خانات</span>
           <span class="pair-code" dir="ltr">
             <span class="pair-code-cells" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></span>
-            <input id="pair-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" spellcheck="false">
+            <input id="pair-code" name="code" type="text" autocapitalize="characters" autocorrect="off" autocomplete="one-time-code" maxlength="12" spellcheck="false">
           </span>
         </label>
         <button id="save">ربط الكمبيوتر</button>
@@ -77,8 +77,6 @@
   </main>
 </body>
 </html>
-
-
 
 
 
