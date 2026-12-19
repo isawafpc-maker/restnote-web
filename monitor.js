@@ -46,7 +46,7 @@ export async function exchange(send,code) {
 
 export async function query(send, code, command) {
   const {sign:key,aes} = typeof code==="string"?await keys(code.split("/").pop().trim().toLowerCase()):code;
-  if(!/^(snapshot|end\/[0-9a-f]{32})$/.test(command)) throw Error("command");
+  if(!/^(snapshot|live|end\/[0-9a-f]{32})$/.test(command)) throw Error("command");
   const path = "/pc/"+command+"/"+Math.floor(Date.now()/1000)+"/"+crypto.randomUUID().replaceAll("-","");
   const auth = "Monitor "+base64(await crypto.subtle.sign("HMAC",key,encode("POST "+path)));
   const {payload,tag} = await send({path,auth});
@@ -134,7 +134,14 @@ export function openMonitor(computer,ar,send,make) {
   const body=make("div");
   const forget=make("button",l("Forget control on this iPhone","نسيان التحكم على هذا الآيفون"),"quiet");
   const lock=make("button",l("Enable End Task with a passkey","تفعيل إنهاء المهام بمفتاح مرور"),"quiet");
-  let record, busy=false, expires=0;
+
+  let record, busy=false, expires=0, lastFull=0, nextRead=0, reading=false, generation=0, stale=false;
+  const rows=new Map(),stats=make("div"),table=make("div"),count=make("h3"),list=make("details");
+  const header=make("div","","task-cols task-head");
+  header.dir="ltr";
+  for(const title of [l("Program","البرنامج"),"CPU","RAM","GPU"]) header.append(make("span",title));
+  body.hidden=true;
+  body.append(stats,count,header,table,list);
   function controls() {
     input.hidden=instructions.hidden=!!record;
     refresh.textContent=record?l("Refresh","تحديث"):l("Connect","اتصال");
@@ -145,7 +152,7 @@ export function openMonitor(computer,ar,send,make) {
       button.disabled=busy || !record?.passkey || Date.now()>=expires;
   }
   function render({health:h,apps,services}) {
-    body.replaceChildren();
+
     const info=make("div","","pc-meta");
     info.append(make("strong",h.machine),make("small",l("Internet","إنترنت")+" · "+new Date().toLocaleTimeString(ar?"ar-EG":"en",{hour:"2-digit",minute:"2-digit"})));
     const meters=make("div","","meters");
@@ -173,15 +180,47 @@ export function openMonitor(computer,ar,send,make) {
         disks.append(bar);
       }
     }
-    body.append(info,meters,disks,make("h3",l("Open apps","البرامج المفتوحة")+" · "+apps.length));
-    for(const app of apps.sort((a,b)=>b.mb-a.mb)) {
-      const row=make("article","","computer");
-      const name=make("div");
-      name.dir="ltr";
-      name.append(make("strong",app.name),make("small","PID "+app.pid+" · "+app.mb+" MB"));
-      row.append(name);
-      if(app.id) {
+    stats.replaceChildren(info,meters,disks);
+    info.lastChild.textContent=l("Live","مباشر")+" · "+new Date().toLocaleTimeString(ar?"ar-EG":"en",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    count.textContent=l("Open apps","البرامج المفتوحة")+" · "+apps.length;
+    const seen=new Set();
+    const pct=n=>Number.isFinite(n)&&n>=0?n.toFixed(1)+"%":"—";
+    for(const app of apps) {
+      const key=app.pid+"|"+app.name;
+      seen.add(key);
+      let row=rows.get(key);
+      if(!row) {
+        row=make("article","","task-row");
+        row.dir="ltr";
+        const line=make("div","","task-name");
+        const icon=make("span",app.name.slice(0,1).toUpperCase(),"task-icon");
+        const title=make("strong",app.name);
         const stop=make("button",l("End task","إنهاء المهمة"),"quiet end-task");
+        stop.setAttribute("aria-label",l("End ","إنهاء ")+app.name);
+        line.append(icon,title,stop);
+        const numbers=make("div","","task-cols");
+        const cpu=make("span"),ram=make("span"),gpu=make("span");
+        numbers.append(make("small","PID "+app.pid+" "),cpu,ram,gpu);
+        row.append(line,numbers);
+        row.parts={icon,stop,cpu,ram,gpu};
+        rows.set(key,row);
+        table.append(row);
+      }
+      const {icon,stop,cpu,ram,gpu}=row.parts;
+      if(app.icon && !icon.firstChild?.tagName && /^[a-zA-Z0-9+/]+=*$/.test(app.icon)) {
+        const img=make("img");
+        img.alt="";img.width=26;img.height=26;
+        img.src="data:image/png;base64,"+app.icon;
+        icon.replaceChildren(img);
+      }
+      cpu.textContent=pct(app.cpu);
+      gpu.textContent=pct(app.gpu);
+      const mb=app.ram??app.mb;
+      ram.textContent=mb>=1024?(mb/1024).toFixed(1)+" GB":Math.round(mb)+" MB";
+      cpu.classList.toggle("hot",app.cpu>=80);
+      gpu.classList.toggle("hot",app.gpu>=80);
+      stop.hidden=!app.id;
+      if(app.id) {
         stop.onclick=async()=>{
           if(busy || !record?.passkey || Date.now()>=expires) return;
           if(!confirm(h.machine+"\n"+app.name+" · PID "+app.pid+"\n"+l("End task? Unsaved work may be lost.","إنهاء المهمة؟ ممكن تفقد التعديلات غير المحفوظة."))) return;
@@ -194,27 +233,56 @@ export function openMonitor(computer,ar,send,make) {
           } catch { status.textContent=l("Verification cancelled or failed. No command sent.","لم يكتمل التحقق. لم يُرسل أمر إنهاء."); }
           finally { busy=false; controls(); }
         };
-        row.append(stop);
       }
-      body.append(row);
     }
-    const list=make("details");
-    list.append(make("summary",l("Windows services","خدمات ويندوز")+" · "+services.length));
-    if(!services.length) list.append(make("p",l("Services unavailable","الخدمات غير متاحة")));
-    else {
-      const filter=make("input");
-      filter.placeholder=l("Search services","بحث في الخدمات");
-      const lines=make("div");
-      lines.dir="ltr";
-      const show=()=>lines.replaceChildren(...services.filter(line=>line.toLowerCase().includes(filter.value.toLowerCase())).map(line=>make("p",line)));
-      filter.oninput=show;
-      list.ontoggle=()=>{if(list.open) show();};
-      list.append(filter,lines);
+    for(const [key,row] of rows) if(!seen.has(key)){row.remove();rows.delete(key);}
+    if(services) {
+      lastFull=Date.now();
+      const previous=list.querySelector("input");
+      const term=previous?.value??"";
+      if(!list.open || !previous) {
+        list.replaceChildren(make("summary",l("Windows services","خدمات ويندوز")+" · "+services.length));
+        if(!services.length) list.append(make("p",l("Services unavailable","الخدمات غير متاحة")));
+        else {
+          const filter=make("input");
+          filter.value=term;
+          filter.placeholder=l("Search services","بحث في الخدمات");
+          const lines=make("div");
+          lines.dir="ltr";
+          const show=()=>lines.replaceChildren(...services.filter(line=>line.toLowerCase().includes(filter.value.toLowerCase())).map(line=>make("p",line)));
+          filter.oninput=show;
+          list.ontoggle=()=>{if(list.open) show();};
+          list.append(filter,lines);
+          if(list.open) show();
+        }
+      }
     }
-    body.append(list);
+    body.hidden=false;
     expires=Date.now()+50000;
+    nextRead=Date.now()+3000;
+    controls();
+  }
+  async function tick() {
+    if(!dialog.open || document.hidden || busy || reading || !record || !lastFull || Date.now()<nextRead) return;
+    const version=generation;
+    reading=true;
+    try {
+      const data=await query(send,record,Date.now()-lastFull>45000?"snapshot":"live");
+      if(dialog.open && !busy && version===generation) {
+        render(data);
+        if(stale) status.textContent="";
+        stale=false;
+      }
+    } catch {
+      if(!busy && version===generation) {
+        stale=true;
+        nextRead=Date.now()+6000;
+        status.textContent=l("Showing last readings. Reconnecting…","آخر قراءات متاحة. جارٍ إعادة الاتصال…");
+      }
+    } finally {reading=false;}
   }
   async function run(command="snapshot") {
+    generation++;
     let outcome="";
     busy=true;controls();
     status.textContent=l("Connecting…","جارٍ الاتصال…");
@@ -269,13 +337,15 @@ export function openMonitor(computer,ar,send,make) {
   dialog.setAttribute("aria-label",computer.name);
   document.body.append(dialog);
   busy=true;controls();dialog.showModal();
+  document.addEventListener("visibilitychange",tick);
   const timer=setInterval(()=>{
+    void tick();
     if(!busy && expires && Date.now()>=expires) {
       expires=0;controls();
       status.textContent=l("Refresh to update readings and enable End Task.","حدّث القراءات لتفعيل إنهاء المهام.");
     }
   },1000);
-  dialog.onclose=()=>{clearInterval(timer);dialog.remove();};
+  dialog.onclose=()=>{document.removeEventListener("visibilitychange",tick);clearInterval(timer);dialog.remove();};
   vault(computer.id).then(stored=>{
     if(!dialog.open) return;
     record=stored;
