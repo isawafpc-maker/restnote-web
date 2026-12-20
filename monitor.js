@@ -44,12 +44,12 @@ export async function exchange(send,code) {
   return keys(credential.slice(7));
 }
 
-export async function query(send, code, command) {
+export async function query(send, code, command, offer="") {
   const {sign:key,aes} = typeof code==="string"?await keys(code.split("/").pop().trim().toLowerCase()):code;
-  if(!/^(snapshot|live|end\/[0-9a-f]{32})$/.test(command)) throw Error("command");
+  if(!/^(snapshot|live|end\/[0-9a-f]{32}|rtc\/[0-9a-f]{64})$/.test(command)) throw Error("command");
   const path = "/pc/"+command+"/"+Math.floor(Date.now()/1000)+"/"+crypto.randomUUID().replaceAll("-","");
   const auth = "Monitor "+base64(await crypto.subtle.sign("HMAC",key,encode("POST "+path)));
-  const {payload,tag} = await send({path,auth});
+  const {payload,tag} = await send({path,auth:offer?auth+" "+offer:auth});
   if (!await crypto.subtle.verify("HMAC",key,decode64(tag),encode("response "+path+" "+payload))) throw Error("invalid");
   const bytes = decode64(payload);
   const plain = await crypto.subtle.decrypt({name:"AES-CBC",iv:bytes.slice(0,16)},aes,bytes.slice(16));
@@ -107,7 +107,86 @@ async function verify(passkey) {
     throw Error("verification");
 }
 
+// The signed offer contains no client addresses. Windows returns a sealed,
+// private host-only answer. Each LAN request keeps the same MAC and replay checks.
+function localTransport(online) {
+  let peer,channel,retry=0,closed=false;
+  const waiting=new Map();
+  function reset() {
+    const old=peer;
+    peer=channel=null;
+    old?.close();
+    for(const item of waiting.values()) item.reject(Error("Local channel closed"));
+    waiting.clear();
+    retry=Date.now()+30000;
+  }
+  async function connect(record) {
+    if(closed || peer || Date.now()<retry || !globalThis.RTCPeerConnection || document.hidden) return;
+    let pc;
+    try {
+      pc=peer=new RTCPeerConnection({iceServers:[]});
+      const dc=pc.createDataChannel("restnote-v1");
+      const failed=()=>{if(peer===pc) reset();};
+      dc.onclose=dc.onerror=failed;
+      pc.oniceconnectionstatechange=()=>{
+        if(["failed","closed","disconnected"].includes(pc.iceConnectionState)) failed();
+      };
+      dc.onopen=()=>{if(peer===pc) channel=dc;};
+      dc.onmessage=e=>{
+        if(peer!==pc || typeof e.data!=="string") return;
+        const id=e.data.slice(0,32),item=waiting.get(id);
+        if(!item) return;
+        item.body+=e.data.slice(33);
+        if(item.body.length>1048576) return failed();
+        if(e.data[32]===".") {
+          try {item.resolve(JSON.parse(item.body));waiting.delete(id);}
+          catch {failed();}
+        }
+      };
+      const offer=await pc.createOffer();
+      if(peer!==pc) return;
+      await pc.setLocalDescription(offer);
+      const text=base64(encode(offer.sdp.replace(/^a=(candidate:.*|end-of-candidates)\r?\n/gm,"")));
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",encode(text))),x=>x.toString(16).padStart(2,"0")).join("");
+      if(peer!==pc) return;
+      const response=await query(online,record,"rtc/"+hash,text);
+      if(peer!==pc) return;
+      const sdp=atob(response.answer);
+      const hosts=sdp.split(/\r?\n/).filter(line=>line.startsWith("a=candidate:"));
+      if(!hosts.length || !hosts.every(line=>/^\S+ [12] udp \d+ (?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)[\d.]+ \d+ typ host\b/i.test(line))) throw Error("LAN only");
+      await pc.setRemoteDescription({type:"answer",sdp});
+      setTimeout(()=>{if(peer===pc && !channel) reset();},6000);
+    } catch { if(peer===pc || !pc) reset(); }
+  }
+  async function request(record,command) {
+    const dc=channel;
+    if(dc?.readyState==="open") {
+      let sent=false;
+      try {
+        const data=await query(({path,auth})=>new Promise((resolve,reject)=>{
+          const id=path.slice(-32);
+          const timer=setTimeout(()=>{waiting.delete(id);reject(Error("timeout"));},5000);
+          waiting.set(id,{body:"",resolve:value=>{clearTimeout(timer);resolve(value);},
+            reject:error=>{clearTimeout(timer);reject(error);}});
+          if(dc!==channel) return reject(Error("changed"));
+          dc.send(path+" "+auth);
+          sent=true;
+        }),record,command);
+        return {...data,local:true};
+      } catch(error) {
+        if(dc===channel) reset();
+        if(sent && command.startsWith("end/")) throw error;
+      }
+    }
+    const data=await query(online,record,command);
+    if(!command.startsWith("end/")) void connect(record);
+    return {...data,local:false};
+  }
+  return {request,close(){closed=true;reset();}};
+}
+
 export function openMonitor(computer,ar,send,make) {
+  const transport=localTransport(send);
   const l=(en,arabic)=>ar?arabic:en;
   const dialog=make("dialog","","pc-monitor");
   const heading=make("div","","computer");
@@ -151,7 +230,7 @@ export function openMonitor(computer,ar,send,make) {
     for(const button of body.querySelectorAll(".end-task"))
       button.disabled=busy || !record?.passkey || Date.now()>=expires;
   }
-  function render({health:h,apps,services}) {
+  function render({health:h,apps,services,local}) {
 
     const info=make("div","","pc-meta");
     info.append(make("strong",h.machine),make("small",l("Internet","إنترنت")+" · "+new Date().toLocaleTimeString(ar?"ar-EG":"en",{hour:"2-digit",minute:"2-digit"})));
@@ -181,7 +260,8 @@ export function openMonitor(computer,ar,send,make) {
       }
     }
     stats.replaceChildren(info,meters,disks);
-    info.lastChild.textContent=l("Live","مباشر")+" · "+new Date().toLocaleTimeString(ar?"ar-EG":"en",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    info.lastChild.dataset.route=local?"local":"internet";
+    info.lastChild.textContent=(local?l("Local","محلي · Local"):l("Internet","إنترنت · Internet"))+" · "+new Date().toLocaleTimeString(ar?"ar-EG":"en",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
     count.textContent=l("Open apps","البرامج المفتوحة")+" · "+apps.length;
     const seen=new Set();
     const pct=n=>Number.isFinite(n)&&n>=0?n.toFixed(1)+"%":"—";
@@ -267,7 +347,7 @@ export function openMonitor(computer,ar,send,make) {
     const version=generation;
     reading=true;
     try {
-      const data=await query(send,record,Date.now()-lastFull>45000?"snapshot":"live");
+      const data=await transport.request(record,Date.now()-lastFull>45000?"snapshot":"live");
       if(dialog.open && !busy && version===generation) {
         render(data);
         if(stale) status.textContent="";
@@ -296,12 +376,12 @@ export function openMonitor(computer,ar,send,make) {
       if(!dialog.open) return;
       if(command!=="snapshot") {
         expires=0;
-        const result=await query(send,record,command);
+        const result=await transport.request(record,command);
         outcome=result.ended?l("Task ended.","تم إنهاء البرنامج."):l("Task expired or denied.","انتهت المهلة أو رُفض الإنهاء.");
         status.textContent=outcome;
         if(!dialog.open) return;
       }
-      const data=await query(send,record,"snapshot");
+      const data=await transport.request(record,"snapshot");
       if(!dialog.open) return;
       render(data);
       status.textContent=outcome;
@@ -345,7 +425,7 @@ export function openMonitor(computer,ar,send,make) {
       status.textContent=l("Refresh to update readings and enable End Task.","حدّث القراءات لتفعيل إنهاء المهام.");
     }
   },1000);
-  dialog.onclose=()=>{document.removeEventListener("visibilitychange",tick);clearInterval(timer);dialog.remove();};
+  dialog.onclose=()=>{transport.close();document.removeEventListener("visibilitychange",tick);clearInterval(timer);dialog.remove();};
   vault(computer.id).then(stored=>{
     if(!dialog.open) return;
     record=stored;

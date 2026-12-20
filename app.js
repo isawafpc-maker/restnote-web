@@ -1,4 +1,4 @@
-import {openMonitor,forgetMonitor,normalize} from "./monitor.js?v=24";
+import {openMonitor,forgetMonitor,normalize} from "./monitor.js?v=25";
 const byId = id => document.getElementById(id);
 const form = byId("pair");
 const dictionaries = {
